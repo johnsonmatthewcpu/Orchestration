@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glimmerwild</title>
+<meta name="claude:search" content="A monster-catching role-playing game for iPhone and desktop. The player walks a pixel-art world at dusk, catches creatures called glimmers with lanterns, trains and evolves them, and fights turn-based battles against trainers and wardens. Handheld-console look with a thumb pad. Similar to classic creature-collecting RPGs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Glimmerwild">
+<meta name="theme-color" content="#d8482f">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="device">
+  <div id="screen">
+    <canvas id="cv" aria-label="Game screen"></canvas>
+    <div id="ui"></div>
+  </div>
+  <div id="dpad" role="group" aria-label="Direction pad"><i class="u"></i><i class="l"></i><i class="c"></i><i class="r"></i><i class="d"></i></div>
+  <div id="keys">
+    <button id="bB" aria-label="B, back or run">B</button>
+    <button id="bA" aria-label="A, talk or choose">A</button>
+    <button id="bM">Menu</button>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
