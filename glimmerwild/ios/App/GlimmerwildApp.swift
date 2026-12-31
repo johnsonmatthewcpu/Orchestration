@@ -7,8 +7,7 @@ struct GlimmerwildApp: App {
         WindowGroup {
             GameView()
                 .ignoresSafeArea()
-                .statusBarHidden()
-                .persistentSystemOverlays(.hidden)
+                .statusBar(hidden: true)
         }
     }
 }

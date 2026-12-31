@@ -2,6 +2,7 @@
 /* Glimmerwild engine. Sections: helpers, art, state, sound, input, interface, world, battle, menus, start. */
 
 /* ---------- helpers ---------- */
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k); // Object.hasOwn needs iOS 15.4
 const $=id=>document.getElementById(id), cv=$('cv'), g=cv.getContext('2d'), ui=$('ui'), screenEl=$('screen');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=n=>Math.random()*n, ri=(a,b)=>a+Math.floor(rnd(b-a+1)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), pick=a=>a[ri(0,a.length-1)];
@@ -84,11 +85,11 @@ const heal=m=>{m.hp=maxhp(m);m.st=null;m.slp=0;m.mv.forEach(v=>v.pp=MOVES[v.id].
 const alive=()=>S.party.filter(m=>m.hp>0);
 function valid(d){ // rebuilds a save from known fields only, so a damaged or edited code can't break the game
   if(!d||d.v!==1||!MAPS[d.map]||!Array.isArray(d.party))return null;
-  const n=(v,a,b)=>clamp(Math.floor(+v)||0,a,b),mon=m=>{if(!m||!Object.hasOwn(DEX,m.sp))return null;const r=make(m.sp,n(m.lv,1,50));r.xp=n(m.xp,need(r.lv),need(r.lv+1)-1);const mv=(m.mv||[]).filter(v=>v&&Object.hasOwn(MOVES,v.id)).slice(0,4).map(v=>({id:v.id,pp:n(v.pp,0,MOVES[v.id].pp)}));if(mv.length)r.mv=mv;r.hp=n(m.hp,0,maxhp(r));r.st=['burn','sleep','shock'].includes(m.st)?m.st:null;r.slp=n(m.slp,0,3);return r};
+  const n=(v,a,b)=>clamp(Math.floor(+v)||0,a,b),mon=m=>{if(!m||!has(DEX,m.sp))return null;const r=make(m.sp,n(m.lv,1,50));r.xp=n(m.xp,need(r.lv),need(r.lv+1)-1);const mv=(m.mv||[]).filter(v=>v&&has(MOVES,v.id)).slice(0,4).map(v=>({id:v.id,pp:n(v.pp,0,MOVES[v.id].pp)}));if(mv.length)r.mv=mv;r.hp=n(m.hp,0,maxhp(r));r.st=['burn','sleep','shock'].includes(m.st)?m.st:null;r.slp=n(m.slp,0,3);return r};
   const s=newGame(),keys=(o,ok)=>Object.fromEntries(Object.keys(o||{}).filter(ok).map(k=>[k,1])),spot=(m,x,y)=>MAPS[m]&&walkable(m,n(x,0,99),n(y,0,99));
   s.party=d.party.slice(0,6).map(mon).filter(Boolean);s.box=(d.box||[]).slice(0,200).map(mon).filter(Boolean);s.money=n(d.money,0,999999);
   s.bag={};for(const k in ITEMS)if(d.bag?.[k])s.bag[k]=n(d.bag[k],0,99);
-  s.flags=keys(d.flags,()=>true);s.seen=keys(d.seen,k=>Object.hasOwn(DEX,k));s.caught=keys(d.caught,k=>Object.hasOwn(DEX,k));s.sound=d.sound!==false;
+  s.flags=keys(d.flags,()=>true);s.seen=keys(d.seen,k=>has(DEX,k));s.caught=keys(d.caught,k=>has(DEX,k));s.sound=d.sound!==false;
   if(Array.isArray(d.home)&&spot(...d.home))s.home=[d.home[0],n(d.home[1],0,99),n(d.home[2],0,99)];
   if(spot(d.map,d.x,d.y)){s.map=d.map;s.x=n(d.x,0,99);s.y=n(d.y,0,99)}else[s.map,s.x,s.y]=s.home;
   s.dir=['up','down','left','right'].includes(d.dir)?d.dir:'down';if(s.party.length&&!s.party.some(m=>m.hp>0))s.party.forEach(heal);return s}
@@ -157,7 +158,7 @@ const talk=async(lines,who)=>{for(let i=0;i<lines.length;i++)await say(lines[i],
 function menu(items,{cls='menu',cols=1,cancel=true,start=0,title,side='',top='',back='Back'}={}){
   return new Promise(res=>{
     const isFull=cls==='full',root=el(cls),list=isFull?document.createElement('div'):root;let sel=clamp(start,0,items.length-1);
-    if(isFull){root.innerHTML=(title?`<h2>${title}<span>${side}</span></h2>`:'')+(top?`<div class="top">${top}</div>`:'');list.className='list';root.append(list)}
+    if(isFull){root.innerHTML=(title?`<h2>${title}<span>${side}</span></h2>`:'')+(top?`<div class="top">${top}</div>`:'');list.className='list';const sc=document.createElement('div');sc.className='scroll';if(top)sc.append(root.querySelector('.top'));sc.append(list);root.append(sc)}
     const bs=items.map((it,i)=>{const b=document.createElement('button');b.innerHTML=it.html??it.label;if(it.off)b.disabled=true;if(it.color)b.style.setProperty('--c',it.color);b.onclick=()=>{sel=i;finish(i)};list.append(b);return b});
     if(cancel&&back){const b=document.createElement('button');b.className='back';b.textContent=back;b.onclick=()=>finish(-1);root.append(b)}
     const show=()=>bs.forEach((b,i)=>{b.classList.toggle('sel',i===sel);if(i===sel&&isFull)b.scrollIntoView({block:'nearest'})});
@@ -370,7 +371,7 @@ async function useInBattle({item,on}){
 /* ---------- drawing ---------- */
 const lightC=mk(1,1),lx=lightC.getContext('2d'),buf=mk(120,120),bx=buf.getContext('2d');
 const flies=Array.from({length:14},(_,i)=>({x:noise(i,1),y:noise(i,2),p:i}));
-function size(){const r=screenEl.getBoundingClientRect(),a=r.width/r.height;if(!r.height)return;if(a<1){W=208;H=clamp(Math.round(W/a),180,340)}else{H=192;W=clamp(Math.round(H*a),192,400)}cv.width=lightC.width=W;cv.height=lightC.height=H;g.imageSmoothingEnabled=false}
+function size(){const r=screenEl.getBoundingClientRect(),a=r.width/r.height;if(!r.height)return;screenEl.style.setProperty('--sw',r.width/100+'px');screenEl.style.setProperty('--sh',r.height/100+'px');if(a<1){W=208;H=clamp(Math.round(W/a),180,340)}else{H=192;W=clamp(Math.round(H*a),192,400)}cv.width=lightC.width=W;cv.height=lightC.height=H;g.imageSmoothingEnabled=false}
 new ResizeObserver(size).observe(screenEl);size();
 function glow(x,y,r,c){const q=lx.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');lx.fillStyle=q;lx.fillRect(x-r,y-r,r*2,r*2)}
 function drawWorld(){
@@ -379,12 +380,12 @@ function drawWorld(){
   g.fillStyle=M.base==='.'?'#1f4a3c':'#2f2536';g.fillRect(0,0,W,H);
   const x0=Math.floor(cx/16)-1,x1=x0+Math.ceil(W/16)+2,y0=Math.floor(cy/16)-1,y1=y0+Math.ceil(H/16)+3,wf=Math.floor(clock/420);
   lx.globalCompositeOperation='source-over';lx.fillStyle=M.light;lx.fillRect(0,0,W,H);lx.globalCompositeOperation='lighter';
-  const inside=(x,y)=>y>=0&&y<M.rows.length&&x>=0&&x<M.rows[0].length;
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(!inside(x,y))continue;let c=tileAt(S.map,x,y);const e=M.ents[c];if(c==='F')c=M.base;else if(e){const l=tileAt(S.map,x-1,y),r=tileAt(S.map,x+1,y),u=tileAt(S.map,x,y+1);c=e.exit||e.hideIf?(M.base==='_'||'_'===u?'_':'='):[l,r].includes('B')?'B':[l,r].includes(':')?'.':M.base}
+  const nr=M.rows.length,nc=M.rows[0].length,seen=(x,y)=>{if(y>=0&&y<nr&&x>=0&&x<nc)return M.rows[y][x];const ey=clamp(y,0,nr-1),ex=clamp(x,0,nc-1),c=M.rows[ey][ex];return'r#'.includes(c)?c:y!==ey?M.rows[ey][ex-1]:M.rows[ey-1][ex]}; // tall screens see past the map edge: carry on the trees or rock
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){let c=seen(x,y);const e=M.ents[c];if(c==='F')c=M.base;else if(e){const l=tileAt(S.map,x-1,y),r=tileAt(S.map,x+1,y),u=tileAt(S.map,x,y+1);c=e.exit||e.hideIf?(M.base==='_'||'_'===u?'_':'='):[l,r].includes('B')?'B':[l,r].includes(':')?'.':M.base}
     const v=c==='~'?(wf+x*3+y)%4:Math.floor(noise(x,y)*6);g.drawImage(tile(c,v),x*16-cx,y*16-cy);
     if(c==='H')glow(x*16-cx+8,y*16-cy+8,22,'rgba(255,190,90,.5)')}
   const step=mv?(k<.5?stepN%2+1:0):0;
-  for(let y=y0;y<=y1;y++){for(let x=x0;x<=x1;x++){if(!inside(x,y))continue;const c=tileAt(S.map,x,y),sx=x*16-cx,sy=y*16-cy;
+  for(let y=y0;y<=y1;y++){for(let x=x0;x<=x1;x++){const c=seen(x,y),sx=x*16-cx,sy=y*16-cy;
       if(c==='#')g.drawImage(tree(),sx-2,sy-12);
       if(c==='F'){const f=Math.floor(clock/140)%3;g.fillStyle='#5b3a30';g.fillRect(sx+2,sy+11,12,3);g.fillStyle='#8a788c';g.fillRect(sx+1,sy+13,14,2);g.fillStyle='#e8562f';g.fillRect(sx+4,sy+4-f,8,8+f);g.fillStyle='#ffd36b';g.fillRect(sx+6,sy+7-f%2,4,5);glow(sx+8,sy+6,62+f*2,'rgba(255,170,70,.75)')}
       const e=entAt(S.map,x,y);if(!e||e.exit)continue;
@@ -411,13 +412,13 @@ function drawBattle(){
   backdrop(B.bg,Math.floor(H*.34));g.imageSmoothingEnabled=false;
   for(const[s,r]of[[B.foe,44],[B.me,54]]){const[x,y]=spot(s);g.fillStyle='#ffffff30';g.beginPath();g.ellipse(x,y,r,r*.25,0,0,7);g.fill()}
   mon(B.foe,80,false);mon(B.me,96,true);if(B.lamp)lamp(B.lamp.x+(B.lamp.r||0),B.lamp.y,1.6);
-  for(let i=parts.length;i--;){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.l-=.028;if(p.l<=0){parts.splice(i,1);continue}g.globalAlpha=p.l;g.fillStyle=p.c;const z=1+Math.ceil(p.l*3);g.fillRect(p.x,p.y,z,z)}g.globalAlpha=1;
+  for(let i=parts.length;i--;){const p=parts[i];p.x+=p.vx*pace;p.y+=p.vy*pace;p.vy+=.05*pace;p.l-=.028*pace;if(p.l<=0){parts.splice(i,1);continue}g.globalAlpha=p.l;g.fillStyle=p.c;const z=1+Math.ceil(p.l*3);g.fillRect(p.x,p.y,z,z)}g.globalAlpha=1;
 }
 function drawTitle(){const hz=Math.floor(H*.56);backdrop('title',hz);const z=Math.min(80,Math.floor(W*.3)),y=H*.72;['puddlet','cindkit','sproutle'].forEach((id,i)=>{const x=W/2+(i-1)*z*1.02,b=calm?0:Math.sin(clock/420+i*2)*1.5,yy=y+(i===1?6:0);g.fillStyle='#0003';g.beginPath();g.ellipse(x,yy,z*.4,z*.09,0,0,7);g.fill();g.drawImage(sprite(id,z),Math.round(x-z/2),Math.round(yy-z*.95+b))});
   if(!calm)for(const f of flies){const a=.5+.5*Math.sin(clock/400+f.p*3);g.fillStyle=`rgba(255,240,150,${a})`;g.fillRect(f.x*W+Math.sin(clock/1900+f.p)*14,H*.3+f.y*H*.6,2,2)}}
-let last=0;
+let last=0,pace=1; // pace: length of this frame relative to 1/60 s, so 120 Hz screens run at the same speed
 function frame(t){
-  const dt=Math.min(50,t-last);last=t;clock+=dt;
+  const dt=Math.min(50,t-last);last=t;clock+=dt;pace=dt/16.67;
   if(mode==='world'){if(mv){mv.t+=dt*FAST/mv.ms;if(mv.t>=1){mv=null;arrive()}}if(!mv&&!busy)tryStep();drawWorld()}else if(mode==='battle')drawBattle();else drawTitle();
   if(wipe){g.fillStyle='#1d1426';const n=8;for(let i=0;i<n;i++){const w=W*wipe;g.fillRect(i%2?W-w:0,H*i/n,w,H/n+1)}}
   if(fade){g.fillStyle=`rgba(29,20,38,${fade})`;g.fillRect(0,0,W,H)}
@@ -438,7 +439,7 @@ async function teamView(){
     if(r===0){S.party.unshift(S.party.splice(at,1)[0]);at=0}}
 }
 async function dexView(){const ids=Object.keys(DEX);let at=0;for(;;){at=await menu(ids.map((id,i)=>{const c=S.caught[id],s=S.seen[id];return{off:!s,html:`<img class="${c?'':'dark'}" src="${icon(id)}" alt=""><span class="g">${i+1}. ${s?DEX[id].n:'Unknown'}<small>${c?DEX[id].t.map(tag).join(''):s?'Seen, not caught':'Not found yet'}</small></span>`}}),{cls:'full',title:'Glimmerdex',side:`${Object.keys(S.caught).length} of ${ids.length}`,start:at});if(at<0)return;
-  const id=ids[at],c=S.caught[id];const where=Object.values(MAPS).filter(m=>m.wild?.some(w=>w[0]===id)).map(m=>m.name).join(', ');await menu([],{cls:'full',title:DEX[id].n,top:`<img class="dexart ${c?'':'dark'}" src="${sprite(id,96).toDataURL()}" alt="${DEX[id].n}" style="display:block;margin:auto;width:min(192px,40cqh)"><p>${c?DEX[id].t.map(tag).join('')+'</p><p>'+DEX[id].d:'Catch one to learn more.'}</p><p>${where?'Lives in: '+where+'.':'Not found in the wild.'}</p>`})}}
+  const id=ids[at],c=S.caught[id];const where=Object.values(MAPS).filter(m=>m.wild?.some(w=>w[0]===id)).map(m=>m.name).join(', ');await menu([],{cls:'full',title:DEX[id].n,top:`<img class="dexart ${c?'':'dark'}" src="${sprite(id,96).toDataURL()}" alt="${DEX[id].n}" style="display:block;margin:auto;width:min(192px,40*var(--sh))"><p>${c?DEX[id].t.map(tag).join('')+'</p><p>'+DEX[id].d:'Catch one to learn more.'}</p><p>${where?'Lives in: '+where+'.':'Not found in the wild.'}</p>`})}}
 const pack=()=>btoa(JSON.stringify(S));
 async function saveView(){
   const ok=save(),p=menu([{label:'Copy save code'},{label:'Load the code in the box'}],{cls:'full',title:'Save',top:`<p>${ok?'Saved on this device. The game also saves as you play.':'This browser won\u2019t store saves. Copy the code below to keep your progress.'}</p><p>To move to another device, copy this code and paste it there.</p><textarea id="code" aria-label="Save code" spellcheck="false">${pack()}</textarea>`}),box=$('code');
